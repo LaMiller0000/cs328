@@ -264,8 +264,8 @@ void loop() {
         update_time(TENTH / 1000);
         Left_RPM = count_left * rotation;
         Right_RPM = count_right * rotation;
-        Left_PWM = 100;
-        Right_PWM = Left_PWM;
+        //Left_PWM = 100;
+        //Right_PWM = Left_PWM;
         ellapsed_distance += Distance(Left_RPM, 0.1);
       }
       else{
