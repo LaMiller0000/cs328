@@ -18,10 +18,15 @@ float Left_RPM = 0, Right_RPM = 0;
 
 int total_time = 0;
 int PWM;
+int tireD = 6.5;
 
+const int TENTH = 100;
 const int defaultSpeed = 65;
 const int halfSpeed = defaultSpeed / 2;
 int speed = defaultSpeed;
+
+double ellapsed_distance = 0;
+double distance;
 
 enum direction {
   FORWARD,
@@ -51,6 +56,19 @@ void PID(){
     KI * total_error + 
     KD * (error - last_error);
   last_error = error;
+}
+
+float Distance(float r, float s){
+  return (r *  (s / 60.0) * tireD);
+}
+
+void speedControler(int s){
+  if (s = 0){
+    speed = halfSpeed;
+  }
+  else{
+    speed = defaultSpeed;
+  }
 }
 
 void Forward()
@@ -110,20 +128,43 @@ void HardRight(){
   analogWrite(MotorPWM_B, speed);
 }
 
+void RLeft(){
+  ellapsed_distance = 0;
+  distance = 3.14159 * 0.155 * 0.5;
+  for(;;){
+    if (ellapsed_distance <= distance){
+      delay(TENTH);
+      ellapsed_distance += Distance(Left_RPM, 0.1);
+    }
+    else{
+      break;
+    }
+  }
+}
+
+void RRIGHT(){
+  ellapsed_distance = 0;
+  distance = 3.14159 * 0.155 * 0.5;
+  for(;;){
+
+    ellapsed_distance += Distance(Left_RPM, 0.1);
+  }
+}
+
+void TurnAround(){
+  ellapsed_distance = 0;
+  distance = 3.14159 * 0.155;
+  for(;;){
+
+    ellapsed_distance += Distance(Left_RPM, 0.1);
+  }
+}
+
 void Stop() {
   digitalWrite(INA1A, LOW); digitalWrite(INA2A, LOW);
   digitalWrite(INA1B, LOW); digitalWrite(INA2B, LOW);
   analogWrite(MotorPWM_A, 0);
   analogWrite(MotorPWM_B, 0);
-}
-
-void speedControler(int s){
-  if (s = 0){
-    speed = halfSpeed;
-  }
-  else{
-    speed = defaultSpeed;
-  }
 }
 
 void driver(int c){

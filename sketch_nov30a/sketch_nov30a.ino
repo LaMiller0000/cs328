@@ -15,10 +15,15 @@
 #include <stdint.h>
 #include <string.h>
 #include "pt.h"
+#include <Pixy2.h>
+#include <Servo.h>
+
 
 #define LTsensor_l 8
 #define LTsensor_c 7 
 #define LTsensor_r 6
+
+#define SERVO 12
 
 #define BRAKE_LIGHTS_LEFT 27
 #define BRAKE_LIGHTS_RIGHT 33
@@ -36,7 +41,11 @@
 #define OLED_RESET -1 // doesn't allow there to be a reset.
 #define SCREEN_ADDRESS 0x3C
 
+Pixy2 pixy;
+Servo arm;
+
 const String Text1 = "Total Time: "; // opening line that gets displayed
+const int CENTER_X = 39;
 const int SIX_SEC = 6000; // six seconds
 const int FIVE_SEC = 5000; // five seconds
 const int MILI_SEC = 100; // 1 mili second
@@ -118,11 +127,13 @@ static void lineFollower(struct pt *pt){
   static uint32_t timestamp;
   PT_BEGIN(pt);
   for(;;){
+
     /*
+  
     int left_sensor = digitalRead(LTsensor_l);
     int center_sensor = digitalRead(TLsensor_c);
     int right_sensor = digitalRead(TLsensor_r);
-    */
+  
     if (d1 = STOP){
       d1 = STOP;
     }
@@ -143,23 +154,47 @@ static void lineFollower(struct pt *pt){
     }
     timestamp = millis();
     PT_WAIT_UNTIL(pt, (millis() - timestamp) >= MILI_SEC);
+    */
   }
   PT_END(pt);
 }
 
 static void pixyCode(struct pt *pt){
   static uint32_t timestamp;
+  int8_t result;
   PT_BEGIN(pt);
   for(;;){
-    switch(digitalRead(SDA)){
+    
+    result = pixy.line.getMainFeatures();
+    if(result >= 0 && pixy.line.numVectors > 0){
+      auto &v = pixy.line.vectors[0];
+      int error = (int)v.m_x1 - CENTER_X;
+      Serial.print("Line error: ");
+      Serial.println(error);
+    }
+    else{
+      Serial.println("No line/ read error");
+    }
+    if (result >= 0 && pixy.line.numBarcodes > 0){
+      Serial.print("Barcode: ");
+      Serial.println(pixy.line.barcodes[0].m_code);
+    }
+    
+    int barcodeResult = pixy.line.getAllFeatures(LINE_BARCODE, false);
+    int code;
+    for(int i = 0; i < pixy.line.numBarcodes; i++) {
+      code = pixy.line.barcodes[i].m_code;
+    }
+    
+    switch(code){
       case 1:
-
+        Serial.println(1);
       break;
       case 2:
-
+        Serial.println(2);
       break;
       case 3:
-
+        Serial.println("3");
       break;
       case 4:
 
@@ -178,6 +213,13 @@ Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
 
 void setup(){
   Serial.begin(9600);
+  
+  if (pixy.init() < 0 || pixy.changeProg("line") < 0) {
+    Serial.println("Pixy2 initialization failed. Check camera connection.");
+    return;
+  }
+  arm.attach(SERVO);
+
   if(!display.begin(SSD1306_SWITCHCAPVCC, SCREEN_ADDRESS)){ // incase it can't connect, it sends an error and puts the system in a non-value for loop
     Serial.println(F("SSD1306 allocation failed"));
     for(;;);
@@ -206,9 +248,20 @@ void setup(){
 
 void loop(){
   Serial.println(Text1);
-  blink(&pt1);
-  lineFollower(&pt2);
+  //blink(&pt1);
+  //lineFollower(&pt2);
   pixyCode(&pt3);
   driver(d1);
   delay(100);
+  
+
+  /*
+  arm.write(0);
+  delay(1000);
+  arm.write(90);
+  delay(1000);
+  
+  arm.write(160);
+  delay(1000);
+  */
 }
