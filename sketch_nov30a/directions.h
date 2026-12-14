@@ -58,8 +58,15 @@ void PID(){
   last_error = error;
 }
 
-float Distance(float r, float s){
-  return (r *  (s / 60.0) * tireD);
+direction Distance(float r, float s){
+  if (ellapsed_distance <= distance){
+    r = count_left * rotation;
+    ellapsed_distance += (r *  (s / 60.0) * tireD);
+    count_left = 0;
+  }
+  else{
+    return STOP;
+  }
 }
 
 void speedControler(int s){
@@ -128,12 +135,12 @@ void HardRight(){
   analogWrite(MotorPWM_B, speed);
 }
 
-void RLeft(){
+void TurnLeft(){
   ellapsed_distance = 0;
   distance = 3.14159 * 0.155 * 0.5;
   for(;;){
     if (ellapsed_distance <= distance){
-      delay(TENTH);
+      //delay(TENTH);
       ellapsed_distance += Distance(Left_RPM, 0.1);
     }
     else{
@@ -142,22 +149,14 @@ void RLeft(){
   }
 }
 
-void RRIGHT(){
+void QuarterTurn(){
   ellapsed_distance = 0;
   distance = 3.14159 * 0.155 * 0.5;
-  for(;;){
-
-    ellapsed_distance += Distance(Left_RPM, 0.1);
-  }
 }
 
-void TurnAround(){
+void HalfTurn(){
   ellapsed_distance = 0;
   distance = 3.14159 * 0.155;
-  for(;;){
-
-    ellapsed_distance += Distance(Left_RPM, 0.1);
-  }
 }
 
 void Stop() {
@@ -167,9 +166,9 @@ void Stop() {
   analogWrite(MotorPWM_B, 0);
 }
 
-void driver(int c){
-  count_left = 0;
-  count_right = 0;
+direction driver(int c){
+  //count_left = 0;
+  //count_right = 0;
   //Left_RPM = count_left * rotation;
   //Right_RPM = count_right * rotation;
   PID();
@@ -179,6 +178,7 @@ void driver(int c){
     break;
     case HLEFT:
       HardLeft();
+      return Distance(Left_RPM, 0.1);
     break;
     case LLEFT:
       LightLeft();

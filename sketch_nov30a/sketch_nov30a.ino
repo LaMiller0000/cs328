@@ -121,7 +121,7 @@ static void blink(struct pt *pt) {
   PT_END(pt);
 }
 
-direction d1 = STOP;
+direction d1 = LLEFT; // initially STOP, but changed to LLEFT to test and stuff
 
 static void lineFollower(struct pt *pt){
   static uint32_t timestamp;
@@ -188,13 +188,16 @@ static void pixyCode(struct pt *pt){
     
     switch(code){
       case 1:
-        Serial.println(1);
+        Serial.println("1");
+        d1;
       break;
       case 2:
-        Serial.println(2);
+        Serial.println("2");
+        d1;
       break;
       case 3:
         Serial.println("3");
+        d1;
       break;
       case 4:
 
@@ -213,6 +216,10 @@ Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
 
 void setup(){
   Serial.begin(9600);
+
+  PT_INIT(&pt1);
+  PT_INIT(&pt2);
+  PT_INIT(&pt3);
   
   if (pixy.init() < 0 || pixy.changeProg("line") < 0) {
     Serial.println("Pixy2 initialization failed. Check camera connection.");
@@ -235,7 +242,7 @@ void setup(){
 
   attachInterrupt(digitalPinToInterrupt(ENCODER_LEFT), ISRMotorLeft, FALLING);
   attachInterrupt(digitalPinToInterrupt(ENCODER_RIGHT), ISRMotorRight, FALLING);
-
+  
   pinMode(MotorPWM_A, OUTPUT);
   pinMode(MotorPWM_B, OUTPUT);
 
@@ -248,15 +255,18 @@ void setup(){
 
 void loop(){
   Serial.println(Text1);
-  //blink(&pt1);
-  //lineFollower(&pt2);
+  blink(&pt1); // initialized the threads, but if that doesn't work, gonna try and have these functions run on the same thread pt1
+  //lineFollower(&pt2); // unecessary because using the line following camera, rather than the light sensors.
   pixyCode(&pt3);
-  driver(d1);
+
+  // should add some logic for taking in pixy codes, and what the system is at before acting. basically buffering the actions.
+  d1 = driver(d1);
+  
   delay(100);
   
 
   /*
-  arm.write(0);
+  arm.write(0); // basic code to get the servo to move
   delay(1000);
   arm.write(90);
   delay(1000);
