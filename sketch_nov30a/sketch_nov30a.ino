@@ -25,6 +25,11 @@
 
 #define SERVO 12
 
+#define echoPin 31
+#define trigPin 33
+unsigned long duration;
+float waveDistance;
+
 #define BRAKE_LIGHTS_LEFT 27
 #define BRAKE_LIGHTS_RIGHT 33
 #define LED_FLT_pin 49
@@ -48,6 +53,7 @@ const String Text1 = "Total Time: "; // opening line that gets displayed
 const int CENTER_X = 39;
 const int SIX_SEC = 6000; // six seconds
 const int FIVE_SEC = 5000; // five seconds
+const int SEC = 1000;
 const int MILI_SEC = 100; // 1 mili second
 const int FIVE_MILI_SEC = 500;
 int text_size = 1; // the font size 
@@ -66,9 +72,9 @@ enum blinker {
   BRAKE,
   NONE,
 };
-blinker b1 = NONE;
+blinker b1 = LEFT;
 
-static void blink(struct pt *pt) {
+static int blink(struct pt *pt) {
   static uint32_t timestamp;
   PT_BEGIN(pt);
   for(;;){
@@ -90,6 +96,13 @@ static void blink(struct pt *pt) {
         digitalWrite(LED_FRT_pin, HIGH);
         digitalWrite(LED_FRH_pin, HIGH);
         digitalWrite(LED_FRL_pin, HIGH);
+        timestamp = millis();
+        PT_WAIT_UNTIL(pt, (millis() - timestamp) >= FIVE_MILI_SEC);
+        digitalWrite(LED_FRT_pin, HIGH);
+        digitalWrite(LED_FRH_pin, HIGH);
+        digitalWrite(LED_FRL_pin, HIGH);
+        timestamp = millis();
+        PT_WAIT_UNTIL(pt, (millis() - timestamp) >= FIVE_MILI_SEC);
         Serial.println(" | Turning right!");
       break;
       case BRAKE:
@@ -101,6 +114,8 @@ static void blink(struct pt *pt) {
         digitalWrite(LED_FRL_pin, HIGH);
         digitalWrite(BRAKE_LIGHTS_LEFT, HIGH);
         digitalWrite(BRAKE_LIGHTS_RIGHT, HIGH);
+        timestamp = millis();
+        PT_WAIT_UNTIL(pt, (millis() - timestamp) >= SEC);
         Serial.println(" | Breaking!");
       break;
       case NONE:
@@ -112,9 +127,13 @@ static void blink(struct pt *pt) {
         digitalWrite(LED_FLL_pin, LOW);
         digitalWrite(LED_FRH_pin, LOW);
         digitalWrite(LED_FRL_pin, LOW);
+        timestamp = millis();
+        PT_WAIT_UNTIL(pt, (millis() - timestamp) >= SEC);
         Serial.println(" | Cruising!");
       break;
       default:
+        timestamp = millis();
+        PT_WAIT_UNTIL(pt, (millis() - timestamp) >= SEC);
         Serial.println(" | Cruising!");
       break;
     }
@@ -160,7 +179,7 @@ static void lineFollower(struct pt *pt){
   PT_END(pt);
 }
 
-static void pixyCode(struct pt *pt){
+static int pixyCode(struct pt *pt){
   static uint32_t timestamp;
   int8_t result;
   PT_BEGIN(pt);
@@ -175,7 +194,7 @@ static void pixyCode(struct pt *pt){
       Serial.println(error);
     }
     else{
-      line_error = 0;
+      line_error = -99;
       Serial.println("No line/ read error");
     }
     if (result >= 0 && pixy.line.numBarcodes > 0){
@@ -190,20 +209,29 @@ static void pixyCode(struct pt *pt){
     }
     
     switch(code){
-      case 1:
+      case 0: // starts
+        d1; // something to start the thing.
+      break;
+      case 1: // turn right. So in driver it's the switch case: HRIGHT
         Serial.println("1");
-        d1;
+        d1 = HRIGHT;
       break;
-      case 2:
+      case 2: // u-turn to the right.
         Serial.println("2");
-        d1;
+        d1 = URIGHT;
       break;
-      case 3:
+      case 3: // u-turn to the left.
         Serial.println("3");
-        d1;
+        d1 = ULEFT;
       break;
-      case 4:
-
+      case 4: // turn left. So in driver it's the switch case: HLEFT
+        d1 = HLEFT;
+      break;
+      case 5: // stop
+        d1 = STOP;
+      break;
+      case 6: // animal, slow
+        d1 = SLOW;
       break;
       default:
 
@@ -215,9 +243,46 @@ static void pixyCode(struct pt *pt){
   PT_END(pt);
 }
 
+static int ultraSonic(struct pt *pt){
+  static uint32_t timestamp;
+  int8_t result;
+  PT_BEGIN(pt);
+  for(;;){
+    
+    digitalWrite(trigPin, LOW);
+    timestamp = millis();
+    PT_WAIT_UNTIL(pt, (millis() - timestamp) >= 2);
+
+    digitalWrite(trigPin, HIGH);
+    timestamp = millis();
+    PT_WAIT_UNTIL(pt, (millis() - timestamp) >= 10);
+    
+    digitalWrite(trigPin, LOW);
+    duration = pulseIn(echoPin, HIGH, 30000UL);
+    
+
+    if(duration == 0){
+      Serial.println("No object dectected.");
+    }
+    else{
+      waveDistance = duration * 0.034 / 2.0;
+    }
+
+    Serial.print("Distance: ");
+    Serial.print(waveDistance);
+    Serial.println(" cm");
+    timestamp = millis();
+    PT_WAIT_UNTIL(pt, (millis() - timestamp) >= MILI_SEC);
+  }
+  PT_END(pt);
+}
+
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
 
 void setup(){
+  pinMode(trigPin, OUTPUT);
+  pinMode(echoPin, INPUT);
+  digitalWrite(trigPin, LOW);
   Serial.begin(9600);
 
   PT_INIT(&pt1);
@@ -261,9 +326,12 @@ int x = 0;
 
 void loop(){
   //Serial.println(Text1);
-  //blink(&pt1); // initialized the threads, but if that doesn't work, gonna try and have these functions run on the same thread pt1
+  PT_SCHEDULE(blink(&pt1));
+  PT_SCHEDULE(ultraSonic(&pt2)); // I don't know which pins the ultrasonic are connected to.
+   // initialized the threads, but if that doesn't work, gonna try and have these functions run on the same thread pt1
   //lineFollower(&pt2); // unecessary because using the line following camera, rather than the light sensors.
-  pixyCode(&pt3);
+  PT_SCHEDULE(pixyCode(&pt3));
+
 
   // should add some logic for taking in pixy codes, and what the system is at before acting. basically buffering the actions.
   /*
@@ -276,30 +344,33 @@ void loop(){
     d1 = STOP;
   }
   */
-  Serial.println(line_error);
+
+  // this bit makes the car follow a line.
+  /*
   if (line_error < -10){
     driver(LLEFT);
+    b1 = LEFT;
   }
-  else if(line_error > 10){
+  else if (line_error > 10){
     driver(LRIGHT);
+    b1 = RIGHT;
   }
-  else if(line_error == 0) {
-    driver(FORWARD);
+  else if (line_error == -99){
+    driver(STOP);
+    b1 = BRAKE;
   }
   else{
     driver(FORWARD);
-
+    b1 = NONE;
   }
-  
-  //if(driver(d1) == STOP){}
+  */
 
-
-  
-  //delay(100);
+  //driver(ULEFT); // is the u turn to the left
+  //driver(LRIGHT); // is the u turn to the right
   
 
   /*
-  arm.write(0); // basic code to get the servo to move
+  arm.write(0); // basic code to get the servo to move. probably should do stuff with this, because the camera needs to detect if there's an animal.
   delay(1000);
   arm.write(90);
   delay(1000);
@@ -307,4 +378,5 @@ void loop(){
   arm.write(160);
   delay(1000);
   */
+  
 }

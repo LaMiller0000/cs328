@@ -35,6 +35,9 @@ enum direction {
   HRIGHT,
   LRIGHT,
   STOP,
+  SLOW,
+  ULEFT,
+  URIGHT,
 };
 
 void ISRMotorLeft()
@@ -79,10 +82,10 @@ void speedControler(int s){
   }
 }
 
-void Forward()
+void Forward(int leftSpeed = speed, int rightSpeed = speed)
 {
-  int speedLeft = constrain(speed - PWM, 0, 255);
-  int speedRight = constrain(speed + PWM, 0, 255);
+  leftSpeed = constrain(leftSpeed - PWM, 0, 255);
+  rightSpeed = constrain(rightSpeed + PWM, 0, 255);
 
   // Left Motor Direction
   digitalWrite(INA1A, HIGH);
@@ -92,17 +95,17 @@ void Forward()
   digitalWrite(INA1B, HIGH);
   digitalWrite(INA2B, LOW);
   // Set motor speeds
-  analogWrite(MotorPWM_A, speedLeft);
-  analogWrite(MotorPWM_B, speedRight);
+  analogWrite(MotorPWM_A, leftSpeed);
+  analogWrite(MotorPWM_B, rightSpeed);
 }
 
 void LightLeft(){
   digitalWrite(INA1A, LOW); 
-  digitalWrite(INA2A, HIGH); // Left Backward
+  digitalWrite(INA2A, HIGH); // Left Backward 
 
   digitalWrite(INA1B, HIGH); 
   digitalWrite(INA2B, LOW); // Right Foward
-  analogWrite(MotorPWM_A, halfSpeed);
+  analogWrite(MotorPWM_A, speed);
   analogWrite(MotorPWM_B, speed);
 }
 
@@ -166,6 +169,7 @@ direction driver(int c){
   switch(c){
     case FORWARD:
       Forward();
+      delay(100);
     break;
     case HLEFT:
       HardLeft();
@@ -196,6 +200,19 @@ direction driver(int c){
     case STOP:
       Stop();
       delay(100);
+    break;
+    case SLOW:
+      speed = halfSpeed;
+      Forward();
+      delay(100);
+    case ULEFT:
+      Forward(200, 5);
+      delay(100);
+    break;
+    case URIGHT:
+      Forward(5, 200);
+      delay(100);
+    break;
     break;
   }
 }
