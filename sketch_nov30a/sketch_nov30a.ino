@@ -51,6 +51,7 @@ const int FIVE_SEC = 5000; // five seconds
 const int MILI_SEC = 100; // 1 mili second
 const int FIVE_MILI_SEC = 500;
 int text_size = 1; // the font size 
+int line_error;
 uint8_t display_start = 0x00; // the top of the screen
 uint8_t display_end = 0x0F; // the bottom of the screen
 struct pt pt1; // blinkers
@@ -121,7 +122,7 @@ static void blink(struct pt *pt) {
   PT_END(pt);
 }
 
-direction d1 = LLEFT; // initially STOP, but changed to LLEFT to test and stuff
+direction d1 = HRIGHT; // initially STOP, but changed to LLEFT to test and stuff
 
 static void lineFollower(struct pt *pt){
   static uint32_t timestamp;
@@ -169,10 +170,12 @@ static void pixyCode(struct pt *pt){
     if(result >= 0 && pixy.line.numVectors > 0){
       auto &v = pixy.line.vectors[0];
       int error = (int)v.m_x1 - CENTER_X;
+      line_error = error;
       Serial.print("Line error: ");
       Serial.println(error);
     }
     else{
+      line_error = 0;
       Serial.println("No line/ read error");
     }
     if (result >= 0 && pixy.line.numBarcodes > 0){
@@ -251,18 +254,48 @@ void setup(){
 
   pinMode(INA1B, OUTPUT);
   pinMode(INA2B, OUTPUT);
+
+  //QuarterTurn();
 }
+int x = 0;
 
 void loop(){
-  Serial.println(Text1);
-  blink(&pt1); // initialized the threads, but if that doesn't work, gonna try and have these functions run on the same thread pt1
+  //Serial.println(Text1);
+  //blink(&pt1); // initialized the threads, but if that doesn't work, gonna try and have these functions run on the same thread pt1
   //lineFollower(&pt2); // unecessary because using the line following camera, rather than the light sensors.
   pixyCode(&pt3);
 
   // should add some logic for taking in pixy codes, and what the system is at before acting. basically buffering the actions.
-  d1 = driver(d1);
+  /*
+  if (x == 0){
+    QuarterTurn();
+    x++;
+  }
+  Serial.println(driver(d1));
+  if (driver(d1) == STOP){
+    d1 = STOP;
+  }
+  */
+  Serial.println(line_error);
+  if (line_error < -10){
+    driver(LLEFT);
+  }
+  else if(line_error > 10){
+    driver(LRIGHT);
+  }
+  else if(line_error == 0) {
+    driver(FORWARD);
+  }
+  else{
+    driver(FORWARD);
+
+  }
   
-  delay(100);
+  //if(driver(d1) == STOP){}
+
+
+  
+  //delay(100);
   
 
   /*

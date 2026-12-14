@@ -21,8 +21,8 @@ int PWM;
 int tireD = 6.5;
 
 const int TENTH = 100;
-const int defaultSpeed = 65;
-const int halfSpeed = defaultSpeed / 2;
+const int defaultSpeed = 70;
+const int halfSpeed = defaultSpeed;// defaultSpeed / 2;
 int speed = defaultSpeed;
 
 double ellapsed_distance = 0;
@@ -58,11 +58,12 @@ void PID(){
   last_error = error;
 }
 
-direction Distance(float r, float s){
+direction Distance(float r, float s, direction x){
   if (ellapsed_distance <= distance){
-    r = count_left * rotation;
+    //r = count_right * rotation;
     ellapsed_distance += (r *  (s / 60.0) * tireD);
     count_left = 0;
+    return x;
   }
   else{
     return STOP;
@@ -96,36 +97,36 @@ void Forward()
 }
 
 void LightLeft(){
-  digitalWrite(INA1A, HIGH); 
-  digitalWrite(INA2A, LOW); // Left Forward
+  digitalWrite(INA1A, LOW); 
+  digitalWrite(INA2A, HIGH); // Left Backward
 
-  digitalWrite(INA1B, LOW); 
-  digitalWrite(INA2B, HIGH); // Right Backward
-  analogWrite(MotorPWM_A, 0);
+  digitalWrite(INA1B, HIGH); 
+  digitalWrite(INA2B, LOW); // Right Foward
+  analogWrite(MotorPWM_A, halfSpeed);
   analogWrite(MotorPWM_B, speed);
 }
 
-void HardLeft(){
-  digitalWrite(INA1A, HIGH); 
-  digitalWrite(INA2A, LOW); // Left Forward
+void HardRight(){
+  digitalWrite(INA1A, LOW); 
+  digitalWrite(INA2A, HIGH); // Left Forward
 
-  digitalWrite(INA1B, LOW); 
-  digitalWrite(INA2B, HIGH); // Right Backward
+  digitalWrite(INA1B, HIGH); 
+  digitalWrite(INA2B, LOW); // Right Backward
   analogWrite(MotorPWM_A, speed);
   analogWrite(MotorPWM_B, speed);
 }
 
 void LightRight(){
-  digitalWrite(INA1A, LOW); 
-  digitalWrite(INA2A, HIGH); // Left Backward
+  digitalWrite(INA1A, HIGH); 
+  digitalWrite(INA2A, LOW); // Left Forward
 
-  digitalWrite(INA1B, HIGH); 
-  digitalWrite(INA2B, LOW); // Right Foward
+  digitalWrite(INA1B, LOW); 
+  digitalWrite(INA2B, HIGH); // Right Backward
   analogWrite(MotorPWM_A, speed);
-  analogWrite(MotorPWM_B, 0);
+  analogWrite(MotorPWM_B, speed);
 }
 
-void HardRight(){
+void HardLeft(){
   digitalWrite(INA1A, LOW); 
   digitalWrite(INA2A, HIGH); // Left Backward
 
@@ -135,28 +136,19 @@ void HardRight(){
   analogWrite(MotorPWM_B, speed);
 }
 
-void TurnLeft(){
-  ellapsed_distance = 0;
-  distance = 3.14159 * 0.155 * 0.5;
-  for(;;){
-    if (ellapsed_distance <= distance){
-      //delay(TENTH);
-      ellapsed_distance += Distance(Left_RPM, 0.1);
-    }
-    else{
-      break;
-    }
-  }
-}
-
 void QuarterTurn(){
   ellapsed_distance = 0;
-  distance = 3.14159 * 0.155 * 0.5;
+  distance = 3.14159 * 0.155;
 }
 
 void HalfTurn(){
   ellapsed_distance = 0;
   distance = 3.14159 * 0.155;
+}
+
+void ThreeFourthsTurn(){
+  ellapsed_distance = 0;
+  distance = 3.14159 * 0.155 * 3;
 }
 
 void Stop() {
@@ -167,10 +159,9 @@ void Stop() {
 }
 
 direction driver(int c){
-  //count_left = 0;
-  //count_right = 0;
-  //Left_RPM = count_left * rotation;
-  //Right_RPM = count_right * rotation;
+  count_left = 0;
+  count_right = 0;
+  int x;
   PID();
   switch(c){
     case FORWARD:
@@ -178,19 +169,33 @@ direction driver(int c){
     break;
     case HLEFT:
       HardLeft();
-      return Distance(Left_RPM, 0.1);
+      delay(100);
+      Right_RPM = count_right * rotation;
+      x = Distance(Right_RPM, 0.1, HLEFT);
+      if (x == STOP){
+        return STOP;
+      }
     break;
-    case LLEFT:
+    case LLEFT: // probably won't need these ones
       LightLeft();
+      delay(100);
     break;
     case HRIGHT:
       HardRight();
+      delay(100);
+      Left_RPM = count_left * rotation;
+      x = Distance(Left_RPM, 0.1, HRIGHT);
+      if (x == STOP){
+        return STOP;
+      }
     break;
-    case LRIGHT:
-      LightLeft();
+    case LRIGHT: // probably won't need these ones
+      LightRight();
+      delay(100);
     break;
     case STOP:
       Stop();
+      delay(100);
     break;
   }
 }
